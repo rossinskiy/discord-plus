@@ -17,6 +17,7 @@
 */
 
 import { app, BrowserWindow, Input } from "electron";
+import { readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 
 // Imported as a namespace (not destructured) so we always read the current
@@ -24,28 +25,66 @@ import { join } from "path";
 // window is constructed, well after this module is first evaluated.
 import * as patcher from "./patcher";
 
-const SECOND_ACCOUNT_PARTITION = "persist:discordplus-account2";
+// The main window plus up to four more, each with its own saved login.
+const MAX_ACCOUNTS = 5;
+// Account 2 keeps the partition name it always had, so its login survives.
+const partitionOf = (n: number) => `persist:discordplus-account${n}`;
 
-function isToggleShortcut(input: Input) {
-    // input.code is the physical key position (layout-independent), unlike
-    // input.key which reflects the shifted character (e.g. "@" on US layout
-    // when Shift+2 is held) — so it must be checked instead of input.key.
-    return input.type === "keyDown" &&
-        (input.control || input.meta) &&
-        input.shift &&
-        input.code === "Digit2";
+// input.code is the physical key position (layout-independent), unlike
+// input.key which reflects the shifted character (e.g. "@" for Shift+2).
+// Ctrl+Shift+2: next account. Ctrl+Shift+3: add one. Ctrl+Shift+4: drop the current one.
+function shortcutOf(input: Input) {
+    if (input.type !== "keyDown" || !(input.control || input.meta) || !input.shift) return null;
+    if (input.code === "Digit2") return nextAccount;
+    if (input.code === "Digit3") return addAccount;
+    if (input.code === "Digit4") return removeAccount;
+    return null;
+}
+
+function listenForShortcuts(win: BrowserWindow) {
+    win.webContents.on("before-input-event", (event, input) => {
+        const action = shortcutOf(input);
+        if (!action) return;
+        event.preventDefault();
+        if (!input.isAutoRepeat) action();
+    });
 }
 
 let mainWindow: BrowserWindow | null = null;
-let secondWindow: BrowserWindow | null = null;
+const extraWindows = new Map<number, BrowserWindow>();
 let isQuitting = false;
-let creatingSecondWindow = false;
-// Which account is on screen. Tracked here instead of asking isFocused(), which
-// is unreliable right after a hide()/show() and made the shortcut do nothing.
-let secondIsActive = false;
+let creatingExtraWindow = false;
+// Which account is on screen (1 is the main window). Tracked here instead of asking
+// isFocused(), which is unreliable right after a hide()/show().
+let active = 1;
+// How many accounts are in the rotation, remembered between restarts.
+let count: number | undefined;
 
-function createSecondWindow() {
-    creatingSecondWindow = true;
+const countFile = () => join(app.getPath("userData"), "discordplus-accounts.json");
+
+function getCount() {
+    if (count === undefined) {
+        try {
+            const saved = Number(JSON.parse(readFileSync(countFile(), "utf-8")).count);
+            count = Number.isInteger(saved) ? Math.min(Math.max(saved, 1), MAX_ACCOUNTS) : 2;
+        } catch {
+            count = 2;
+        }
+    }
+    return count;
+}
+
+function setCount(n: number) {
+    count = n;
+    try {
+        writeFileSync(countFile(), JSON.stringify({ count: n }));
+    } catch (e) {
+        console.error("[MultiAccount] could not save the account count:", e);
+    }
+}
+
+function createExtraWindow(account: number) {
+    creatingExtraWindow = true;
 
     // Vencord's preload.js does `require(process.env.DISCORD_PRELOAD)` to chain
     // into Discord's own native preload after it sets itself up. This env var is
@@ -62,7 +101,7 @@ function createSecondWindow() {
         show: false,
         autoHideMenuBar: true,
         webPreferences: {
-            partition: SECOND_ACCOUNT_PARTITION,
+            partition: partitionOf(account),
             preload: join(__dirname, "preload.js"),
             contextIsolation: true,
             sandbox: false
@@ -70,17 +109,11 @@ function createSecondWindow() {
     });
 
     win.webContents.on("did-fail-load", (_e, code, desc) => {
-        console.error("[MultiAccount] second window failed to load:", code, desc);
+        console.error(`[MultiAccount] account ${account} failed to load:`, code, desc);
     });
+    listenForShortcuts(win);
 
-    win.webContents.on("before-input-event", (event, input) => {
-        if (isToggleShortcut(input)) {
-            event.preventDefault();
-            toggleActiveAccount();
-        }
-    });
-
-    creatingSecondWindow = false;
+    creatingExtraWindow = false;
 
     win.loadURL("https://discord.com/app");
 
@@ -89,57 +122,72 @@ function createSecondWindow() {
     win.on("close", e => {
         if (isQuitting) return;
         e.preventDefault();
-        win.hide();
-        secondIsActive = false;
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+        showAccount(1);
     });
 
     return win;
 }
 
-function toggleActiveAccount() {
+function windowFor(account: number) {
+    if (account === 1) return mainWindow!;
+    let win = extraWindows.get(account);
+    if (!win || win.isDestroyed()) {
+        win = createExtraWindow(account);
+        extraWindows.set(account, win);
+    }
+    return win;
+}
+
+function showAccount(account: number) {
     if (!mainWindow || mainWindow.isDestroyed()) return;
 
-    if (!secondWindow || secondWindow.isDestroyed()) {
-        secondWindow = createSecondWindow();
+    const win = windowFor(account);
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    for (const other of [mainWindow, ...extraWindows.values()]) {
+        if (other !== win && !other.isDestroyed()) other.hide();
     }
+    active = account;
+}
 
-    if (secondIsActive) {
-        secondWindow.hide();
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.show();
-        mainWindow.focus();
-    } else {
-        mainWindow.hide();
-        secondWindow.show();
-        secondWindow.focus();
-    }
-    secondIsActive = !secondIsActive;
+function nextAccount() {
+    showAccount(active % getCount() + 1);
+}
+
+function addAccount() {
+    if (getCount() >= MAX_ACCOUNTS) return;
+    setCount(getCount() + 1);
+    showAccount(getCount());
+}
+
+// Takes the last account out of the rotation. Its login stays on disk, so adding it back restores it.
+function removeAccount() {
+    const last = getCount();
+    if (last === 1 || active !== last) return;
+    setCount(last - 1);
+    showAccount(1);
+    extraWindows.get(last)?.destroy();
+    extraWindows.delete(last);
 }
 
 export function initMultiAccount() {
     // Discord creates a splash/loading window before the real main window,
     // which gets destroyed once the real one is ready. Keep tracking the
-    // latest non-destroyed window (skipping our own second window) so we
+    // latest non-destroyed window (skipping our own extra windows) so we
     // always end up pointing at the real main window.
     app.on("browser-window-created", (_e, win) => {
-        if (creatingSecondWindow) return;
+        if (creatingExtraWindow) return;
         // Only the real Discord window counts. Pop-outs, DevTools and the splash
         // screen used to replace it here, and the shortcut then hid the wrong window.
         const claim = () => {
-            if (win.isDestroyed() || win === secondWindow) return;
+            if (win.isDestroyed()) return;
             const url = win.webContents.getURL();
             if (/^https:\/\/([a-z]+\.)?discord\.com\/(app|channels|login)/.test(url)) mainWindow = win;
         };
         win.webContents.on("did-navigate", claim);
         win.webContents.on("did-finish-load", claim);
-
-        win.webContents.on("before-input-event", (event, input) => {
-            if (isToggleShortcut(input)) {
-                event.preventDefault();
-                toggleActiveAccount();
-            }
-        });
+        listenForShortcuts(win);
 
         win.once("closed", () => {
             if (mainWindow === win) mainWindow = null;

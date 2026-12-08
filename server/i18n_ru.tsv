@@ -115,7 +115,7 @@ Every plugin written for Discord+ and what it does: AutoQuest, Idle Lounge, MyPr
 Fatal error	Критическая ошибка
 Finishes the Discord Quests you have accepted and tries to claim the reward.	Выполняет принятые вами задания Discord и пытается забрать награду.
 Finishes the Discord Quests you have accepted and tries to claim the reward. It breaks the Discord rules, read the warning below.	Выполняет принятые вами задания Discord и пытается забрать награду. Это нарушает правила Discord, прочитайте предупреждение ниже.
-Flip between two Discord accounts with one shortcut.	Переключайтесь между двумя аккаунтами Discord одним сочетанием клавиш.
+Flip between up to five Discord accounts with one shortcut.	Переключайтесь между аккаунтами Discord (до пяти) одним сочетанием клавиш.
 For video Quests it reports your progress, for game Quests it tells Discord a game is running, and for activity Quests it keeps the session alive. It paces itself like a person and finishes when the Quest is due, not later.	Для видеозаданий он сообщает ваш прогресс, для игровых говорит Discord, что игра запущена, а для заданий с активностью поддерживает сеанс. Он действует с темпом человека и заканчивает к сроку задания, не позже.
 Four plugins (MessageArchive, NicknameHistory, LastSeen and UserTags) keep their data in your local browser storage (IndexedDB), on your own computer only. The data can include message contents, attachment links, user and channel IDs, names and nicknames, presence changes and your own tags and notes. None of it is sent anywhere, and clearing it from the plugin settings or uninstalling Discord+ removes it for good.	Четыре плагина (MessageArchive, NicknameHistory, LastSeen и UserTags) хранят данные в локальном хранилище браузера (IndexedDB) только на вашем компьютере. В данных могут быть тексты сообщений, ссылки на вложения, ID пользователей и каналов, имена и ники, смены статуса и ваши теги и заметки. Ничего из этого никуда не отправляется, а очистка в настройках плагина или удаление Discord+ стирает данные насовсем.
 Fun	Развлечения
@@ -199,7 +199,7 @@ Pick your Discord	Выберите свой Discord
 Plugin	Плагин
 Plugins	Плагины
 Plugins | Discord+	Плагины | Discord+
-Press Ctrl+Shift+2 while a Discord window is focused. The second account runs in its own window with a separate login, and both stay connected, so messages and notifications arrive on both.	Нажмите Ctrl+Shift+2, когда окно Discord в фокусе. Второй аккаунт работает в своём окне с отдельным входом, и оба остаются подключёнными, поэтому сообщения и уведомления приходят на оба.
+Press Ctrl+Shift+2 while a Discord window is focused to go to the next account. Ctrl+Shift+3 adds one, up to five, and Ctrl+Shift+4 on the last account takes it out again. Each runs in its own window with a separate login and stays connected.	Нажмите Ctrl+Shift+2, когда окно Discord в фокусе, чтобы перейти к следующему аккаунту. Ctrl+Shift+3 добавляет аккаунт (всего до пяти), а Ctrl+Shift+4 на последнем убирает его. Каждый работает в своём окне с отдельным входом и остаётся подключённым.
 Press Top to go back up	Нажмите «Наверх», чтобы вернуться вверх
 Privacy	Конфиденциальность
 Privacy policy	Политика конфиденциальности
@@ -224,7 +224,7 @@ Saves data	Что сохраняет
 Saves the full message history of a channel or conversation as one JSON file you can keep, search or process.	Сохраняет всю историю сообщений канала или переписки одним файлом JSON, который можно хранить, искать в нём или обрабатывать.
 Search	Поиск
 Second account window	Окно второго аккаунта
-Second account window <span class="dim">Flip between two Discord accounts with one shortcut.</span>	Окно второго аккаунта <span class="dim">Переключайтесь между двумя аккаунтами Discord одним сочетанием клавиш.</span>
+Second account window <span class="dim">Flip between up to five Discord accounts with one shortcut.</span>	Окно второго аккаунта <span class="dim">Переключайтесь между аккаунтами Discord (до пяти) одним сочетанием клавиш.</span>
 Sent to the Discord+ server	Что уходит на сервер Discord+
 Separate from Discord&#x27;s built-in notes, which stay as they are.	Отдельно от встроенных заметок Discord, они остаются как есть.
 Settings or a window crashes after a Discord update	Настройки или окно падают после обновления Discord
